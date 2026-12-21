@@ -1,3 +1,78 @@
-# TODO: build the trader list (a couple of RandomTrader, InformedTrader(delay=0),
-#       InformedTrader(delay=5), MomentumTrader), call run_simulation,
-#       print edge_by_trader(trades) and the final PnL / inventory.
+import sys
+import pandas as pd
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent / "src"))
+
+from simulation import run_simulation
+from market_maker import MarketMaker
+from traders import (
+    RandomTrader,
+    InformedTrader,
+    LateInformedTrader,
+    MomentumTrader,
+    MeanReversionTrader,
+)
+
+crowd = [RandomTrader(),RandomTrader(),InformedTrader(lag=0),LateInformedTrader(delay=3),InformedTrader(lag=0),MomentumTrader(),MeanReversionTrader()]
+trades_fixed, ticks_fixed = run_simulation(crowd, n_ticks=3000, seed=0, market_maker=MarketMaker(alpha=0, gamma=0))
+trades_adaptive, ticks_adaptive = run_simulation(crowd, n_ticks=3000, seed=0, market_maker=MarketMaker(alpha=0.03, gamma=0.01))
+
+print("Average market maker edge per trade, by trader type (negative = market maker lost)")
+edge = pd.DataFrame({
+    "fixed": trades_fixed.groupby("trader").mm_edge.mean(),
+    "adaptive": trades_adaptive.groupby("trader").mm_edge.mean(),
+})
+print(edge.round(3))
+
+print()
+print("Final result")
+summary = pd.DataFrame({
+    "fixed": {
+        "trades": len(trades_fixed),
+        "final_pnl": ticks_fixed.pnl.iloc[-1],
+        "final_inventory": ticks_fixed.inventory.iloc[-1],
+        "max_abs_inventory": ticks_fixed.inventory.abs().max(),
+    },
+    "adaptive": {
+        "trades": len(trades_adaptive),
+        "final_pnl": ticks_adaptive.pnl.iloc[-1],
+        "final_inventory": ticks_adaptive.inventory.iloc[-1],
+        "max_abs_inventory": ticks_adaptive.inventory.abs().max(),
+    },
+})
+print(summary.round(1))
+
+print()
+print("Market maker profit from each individual trader (sum of edge over all their trades)")
+names = {j: f"{j}: {t.kind}" for j, t in enumerate(crowd)}
+per_trader = pd.DataFrame({
+    "fixed": trades_fixed.groupby("trader_id").mm_edge.sum(),
+    "adaptive": trades_adaptive.groupby("trader_id").mm_edge.sum(),
+}).reindex(range(len(crowd)))
+per_trader.index = [names[j] for j in per_trader.index]
+print(per_trader.round(1))
+print(per_trader.sum().round(1).to_string())
+
+print()
+print("Prices at the end of the run")
+start_price = 100.0
+final_true = ticks_fixed.true_price.iloc[-1]
+prices = pd.DataFrame({
+    "fixed": {
+        "start true price": start_price,
+        "final true price": final_true,
+        "true price change": final_true - start_price,
+        "final market maker fair price": ticks_fixed.fair.iloc[-1],
+        "fair price error (fair - true)": ticks_fixed.fair.iloc[-1] - final_true,
+    },
+    "adaptive": {
+        "start true price": start_price,
+        "final true price": final_true,
+        "true price change": final_true - start_price,
+        "final market maker fair price": ticks_adaptive.fair.iloc[-1],
+        "fair price error (fair - true)": ticks_adaptive.fair.iloc[-1] - final_true,
+    },
+})
+print(prices.round(2))
+
