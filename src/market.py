@@ -4,7 +4,7 @@ import numpy as np
 class Market:
     """Hidden true price that moves every tick."""
 
-    def __init__(self, p0=100.0, step_size=0.10, seed=None, jump_tick=None, jump_size=0.0):
+    def __init__(self, p0=100.0, step_size=0.10, seed=None, jump_tick=None, jump_size=0.0,gamma = 0.0):
         # p0        : starting true price
         # step_size : how far the price moves in one tick (the volatility dial)
         # seed      : fixed seed, so every run gives the same price path
@@ -16,6 +16,7 @@ class Market:
         self.history = [p0]
         self.jump_tick = jump_tick
         self.jump_size = jump_size
+        self.gamma = gamma
 
     def step(self):
         # TODO: price += sigma * normal noise
@@ -33,4 +34,9 @@ class Market:
         index = max(0,len(self.history)-1-lag)
         true_price = self.history[index]
         return true_price
+    
+    def permanent_impact(self,side):
+        market_impacted_price = self.price + self.gamma*side
+        self.history[-1] = market_impacted_price
+        self.price = market_impacted_price
         

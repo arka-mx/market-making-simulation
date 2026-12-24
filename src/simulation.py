@@ -4,8 +4,8 @@ from traders import View
 import numpy as np
 import pandas as pd
 
-def run_simulation(traders, n_ticks=5000, seed=0, market_maker=None, jump_tick=None, jump_size=0.0, markout_ticks=5):
-    market = Market(seed=seed, jump_tick=jump_tick, jump_size=jump_size)
+def run_simulation(traders, n_ticks=5000, seed=0, market_maker=None, jump_tick=None, jump_size=0.0, markout_ticks=5,gamma = 0.0):
+    market = Market(seed=seed, jump_tick=jump_tick, jump_size=jump_size, gamma = 0.005)
     if market_maker is None:
         market_maker = MarketMaker()
     rng = np.random.default_rng(seed)
@@ -35,6 +35,7 @@ def run_simulation(traders, n_ticks=5000, seed=0, market_maker=None, jump_tick=N
                 "true_price": true_price,
                 "mm_edge": side * (price - true_price),
             })
+            market.permanent_impact(side=side)
             bid,ask = market_maker.quotes()
 
         ticks.append({
