@@ -22,8 +22,8 @@ def make_crowd():
     return [RandomTrader(),RandomTrader(),InformedTrader(lag=0),LateInformedTrader(delay=3),InformedTrader(lag=0),MomentumTrader(),MeanReversionTrader(),ToxicFlowTrader(),StaleQuoteHFT(min_edge=0.2),NoiseNewsTrader()]
 
 crowd = make_crowd()
-trades_fixed, ticks_fixed = run_simulation(make_crowd(), n_ticks=3000, seed=0, market_maker=MarketMaker(alpha=0, gamma=0), jump_tick=1500, jump_size=2.0)
-trades_adaptive, ticks_adaptive = run_simulation(make_crowd(), n_ticks=3000, seed=0, market_maker=MarketMaker(alpha=0.03, gamma=0.01), jump_tick=1500, jump_size=2.0)
+trades_fixed, ticks_fixed = run_simulation(make_crowd(), n_ticks=3000, seed=0, market_maker=MarketMaker(alpha=0, gamma=0.0, trade_cost=0.01), step_size=0.10, jump_tick=1500, jump_size=2.0, impact_gamma = 0.005, depth=10,temp_impact = 0.05,temp_decay = 0.9)
+trades_adaptive, ticks_adaptive = run_simulation(make_crowd(), n_ticks=3000, seed=0, market_maker=MarketMaker(alpha=0.03, gamma=0.01, trade_cost=0.01), step_size=0.10, jump_tick=1500, jump_size=2.0, impact_gamma = 0.005, depth=10,temp_impact = 0.05,temp_decay = 0.9)
 
 print("Average market maker edge and markout per trade, by trader type (negative = market maker lost)")
 print("edge = vs the true price at the trade, markout = vs the true price 5 ticks later")
@@ -67,21 +67,23 @@ print(per_trader.sum().round(1).to_string())
 print()
 print("Prices at the end of the run")
 start_price = 100.0
-final_true = ticks_fixed.true_price.iloc[-1]
+# each run has its own price path, because each maker's trades push the price differently
+final_true_fixed = ticks_fixed.true_price.iloc[-1]
+final_true_adaptive = ticks_adaptive.true_price.iloc[-1]
 prices = pd.DataFrame({
     "fixed": {
         "start true price": start_price,
-        "final true price": final_true,
-        "true price change": final_true - start_price,
+        "final true price": final_true_fixed,
+        "true price change": final_true_fixed - start_price,
         "final market maker fair price": ticks_fixed.fair.iloc[-1],
-        "fair price error (fair - true)": ticks_fixed.fair.iloc[-1] - final_true,
+        "fair price error (fair - true)": ticks_fixed.fair.iloc[-1] - final_true_fixed,
     },
     "adaptive": {
         "start true price": start_price,
-        "final true price": final_true,
-        "true price change": final_true - start_price,
+        "final true price": final_true_adaptive,
+        "true price change": final_true_adaptive - start_price,
         "final market maker fair price": ticks_adaptive.fair.iloc[-1],
-        "fair price error (fair - true)": ticks_adaptive.fair.iloc[-1] - final_true,
+        "fair price error (fair - true)": ticks_adaptive.fair.iloc[-1] - final_true_adaptive,
     },
 })
 print(prices.round(2))

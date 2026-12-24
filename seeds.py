@@ -33,13 +33,17 @@ all_trades_fixed = []
 all_trades_adaptive = []
 paths_fixed = []
 paths_adaptive = []
+prices_fixed = []   # true stock price over time, one path per seed
+prices_adaptive = []
 for seed in range(100):
-    trades_fixed, ticks_fixed = run_simulation(make_crowd(), n_ticks=3000, seed=seed, market_maker=MarketMaker(alpha=0, gamma=0), jump_tick=1500, jump_size=2.0)
-    trades_adaptive, ticks_adaptive = run_simulation(make_crowd(), n_ticks=3000, seed=seed, market_maker=MarketMaker(alpha=0.03, gamma=0.01), jump_tick=1500, jump_size=2.0)
+    trades_fixed, ticks_fixed = run_simulation(make_crowd(), n_ticks=10000, seed=seed, market_maker=MarketMaker(alpha=0, gamma=0, trade_cost=0.01), step_size=0.10, jump_tick=1500, jump_size=2.0, impact_gamma = 0.005, depth=10,temp_impact = 0.05,temp_decay = 0.9)
+    trades_adaptive, ticks_adaptive = run_simulation(make_crowd(), n_ticks=10000, seed=seed, market_maker=MarketMaker(alpha=0.03, gamma=0.01, trade_cost=0.01), step_size=0.10, jump_tick=1500, jump_size=2.0, impact_gamma = 0.005, depth=10,temp_impact = 0.05,temp_decay = 0.9)
     fixed_footprint.append(float(ticks_fixed["pnl"].iloc[-1]))
     adaptive_footprint.append(float(ticks_adaptive["pnl"].iloc[-1]))
     paths_fixed.append(ticks_fixed["pnl"].to_numpy())
     paths_adaptive.append(ticks_adaptive["pnl"].to_numpy())
+    prices_fixed.append(ticks_fixed["true_price"].to_numpy())
+    prices_adaptive.append(ticks_adaptive["true_price"].to_numpy())
     all_trades_fixed.append(trades_fixed.assign(seed=seed))
     all_trades_adaptive.append(trades_adaptive.assign(seed=seed))
 
@@ -95,6 +99,23 @@ def plot_page(pdf, name, final_pnl, paths, color):
     pdf.savefig(fig)
     plt.close(fig)
 
+def price_page(pdf):
+    """Stock price over time. With price impact on, each market maker gets its own price paths."""
+    fig, ax = plt.subplots(1, 2, figsize=(15, 4.5), sharey=True)
+    for a, name, prices, color in ((ax[0], "Fixed", prices_fixed, "#c44e52"),
+                                   (ax[1], "Adaptive", prices_adaptive, "#4477aa")):
+        for path in prices:
+            a.plot(path, color=color, alpha=0.25, lw=0.8)
+        a.plot(np.mean(prices, axis=0), color="black", lw=2, label="average over seeds")
+        a.axhline(100, color="grey", lw=0.8, ls="--", label="start price")
+        a.set_title(name + " market maker: stock price, one line per seed")
+        a.set_xlabel("tick")
+        a.legend()
+    ax[0].set_ylabel("true price")
+    fig.tight_layout()
+    pdf.savefig(fig)
+    plt.close(fig)
+
 summary = [
     "Multi-seed experiment: fixed vs adaptive market maker",
     "",
@@ -113,4 +134,5 @@ with PdfPages(out_pdf) as pdf:
     plt.close(fig)
     plot_page(pdf, "Fixed", fixed_pnl, paths_fixed, "#c44e52")
     plot_page(pdf, "Adaptive", adaptive_pnl, paths_adaptive, "#4477aa")
+    price_page(pdf)
 print("PDF saved to", out_pdf)
