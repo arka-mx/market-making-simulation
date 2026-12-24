@@ -25,7 +25,7 @@ jupyter notebook       # open notebooks/explore.ipynb
 
 ## Build order
 1. Random + informed + momentum (done, in `run.py`).
-2. Add MeanReversion, StaleQuoteHFT, ParentOrder traders (stubs listed in `traders.py`).
+2. Add MeanReversion, StaleQuoteHFT, ToxicFlow and NoiseNews traders (done, in `traders.py`).
 3. Make the spread adapt to recent losses (toxicity) instead of a fixed `half_spread`.
 4. Sweep parameters (`alpha`, `gamma`, `half_spread`, share of informed traders) and plot PnL.
 5. Later: several competing market makers.

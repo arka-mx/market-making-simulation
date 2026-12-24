@@ -18,6 +18,7 @@ class Trader:
 
 
 class RandomTrader(Trader):
+    """Buys or sells at random with probability p per tick. Knows nothing; pays the spread."""
     kind = "random"
 
     def __init__(self, p=0.4):
@@ -37,6 +38,7 @@ class RandomTrader(Trader):
 
 
 class InformedTrader(Trader):
+    """Knows the true price (lag ticks old). Buys above the ask, sells below the bid."""
     kind = "informed"
 
     def __init__(self, lag=0):
@@ -62,6 +64,7 @@ class InformedTrader(Trader):
 
 
 class LateInformedTrader(Trader):
+    """Informed, but his true-price tip is delay ticks old. Trades it against live quotes."""
     kind = "informed_late"
 
     def __init__(self, delay=3):
@@ -83,6 +86,7 @@ class LateInformedTrader(Trader):
 
 
 class MomentumTrader(Trader):
+    """Follows the mid-price move over the last window ticks if it exceeds threshold."""
     kind = "momentum"
 
     def __init__(self, window=5, threshold=0.10):
@@ -108,6 +112,7 @@ class MomentumTrader(Trader):
 
 
 class MeanReversionTrader(Trader):
+    """Bets against the mid-price move over the last window ticks (mirror of momentum)."""
     kind = "mean_reversion"
 
     def __init__(self, window=5, threshold=0.10):
@@ -131,5 +136,63 @@ class MeanReversionTrader(Trader):
             return 0
 
 
-# Still to write (notebooks 06 to 10):
-# ToxicFlowTrader, SlowTrader, StaleQuoteHFTTrader, ParentOrderTrader, NoiseNewsTrader
+class ToxicFlowTrader(Trader):
+    """Knows a news jump is coming. Trades the tick before it, in the jump's direction."""
+    kind = "toxic"
+
+    def __init__(self, size=1):
+        self.size = size  # how big he trades (the simulation has no sizes yet)
+
+    def decide(self, view, rng):
+        """Return +1 (buy at the ask), -1 (sell at the bid) or 0 (do nothing)."""
+        # the jump tick and size are read from the market, so they can never disagree
+        if view.tick + 1 == view.market.jump_tick:
+            if view.market.jump_size > 0:
+                return +1
+            else:
+                return -1
+        else:
+            return 0
+
+
+class StaleQuoteHFT(Trader):
+    """Very fast. Hits a quote the moment it is off from the true price by more than min_edge."""
+    kind = "hft"
+
+    def __init__(self, min_edge=0.05):
+        self.min_edge = min_edge  # smallest profit worth taking
+
+    def decide(self, view, rng):
+        """Return +1 (buy at the ask), -1 (sell at the bid) or 0 (do nothing)."""
+        true_price = view.market.value(0)
+        # buy if the true price is above the ask by more than min_edge
+        if true_price - view.ask > self.min_edge:
+            return 1
+        # sell if the true price is below the bid by more than min_edge
+        if view.bid - true_price > self.min_edge:
+            return -1
+        # quotes are fresh: do nothing
+        return 0
+
+
+class NoiseNewsTrader(Trader):
+    """Trades in random-direction bursts. The news carries no information about the true price."""
+    kind = "noise_news"
+
+    def __init__(self, burst_prob=0.02, burst_length=5):
+        self.burst_prob = burst_prob      # chance a burst starts on a quiet tick
+        self.burst_length = burst_length  # trades in one burst
+        self.burst_left = 0               # trades left in the current burst (0 = quiet)
+        self.burst_side = 0               # +1 or -1: direction of the current burst
+
+    def decide(self, view, rng):
+        """Return +1 (buy at the ask), -1 (sell at the bid) or 0 (do nothing)."""
+        if self.burst_left > 0:
+            self.burst_left -= 1
+            return self.burst_side
+        if rng.random() < self.burst_prob:
+            self.burst_side = 1 if rng.random() < 0.5 else -1
+            self.burst_left = self.burst_length - 1  # this tick is the first trade
+            return self.burst_side
+        return 0
+

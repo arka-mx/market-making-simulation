@@ -4,8 +4,8 @@ from traders import View
 import numpy as np
 import pandas as pd
 
-def run_simulation(traders, n_ticks=5000, seed=0, market_maker=None):
-    market = Market(seed = seed)
+def run_simulation(traders, n_ticks=5000, seed=0, market_maker=None, jump_tick=None, jump_size=0.0, markout_ticks=5):
+    market = Market(seed=seed, jump_tick=jump_tick, jump_size=jump_size)
     if market_maker is None:
         market_maker = MarketMaker()
     rng = np.random.default_rng(seed)
@@ -45,4 +45,14 @@ def run_simulation(traders, n_ticks=5000, seed=0, market_maker=None):
             "pnl": market_maker.mark_to_market(true_price),
         })
 
-    return pd.DataFrame(trades), pd.DataFrame(ticks)
+    trades = pd.DataFrame(trades)
+    ticks = pd.DataFrame(ticks)
+
+    # markout: the same edge, but against the true price markout_ticks later
+    # (negative = the market maker lost once the news showed up)
+    if len(trades) > 0:
+        later = (trades["tick"] + markout_ticks).clip(upper=len(ticks) - 1)
+        later_price = ticks["true_price"].to_numpy()[later.to_numpy()]
+        trades["markout"] = trades["side"] * (trades["price"] - later_price)
+
+    return trades, ticks

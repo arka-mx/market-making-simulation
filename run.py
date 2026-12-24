@@ -12,16 +12,26 @@ from traders import (
     LateInformedTrader,
     MomentumTrader,
     MeanReversionTrader,
+    ToxicFlowTrader,
+    StaleQuoteHFT,
+    NoiseNewsTrader,
 )
 
-crowd = [RandomTrader(),RandomTrader(),InformedTrader(lag=0),LateInformedTrader(delay=3),InformedTrader(lag=0),MomentumTrader(),MeanReversionTrader()]
-trades_fixed, ticks_fixed = run_simulation(crowd, n_ticks=3000, seed=0, market_maker=MarketMaker(alpha=0, gamma=0))
-trades_adaptive, ticks_adaptive = run_simulation(crowd, n_ticks=3000, seed=0, market_maker=MarketMaker(alpha=0.03, gamma=0.01))
+def make_crowd():
+    """A fresh crowd for each run, because some traders keep state (like a running burst)."""
+    return [RandomTrader(),RandomTrader(),InformedTrader(lag=0),LateInformedTrader(delay=3),InformedTrader(lag=0),MomentumTrader(),MeanReversionTrader(),ToxicFlowTrader(),StaleQuoteHFT(min_edge=0.2),NoiseNewsTrader()]
 
-print("Average market maker edge per trade, by trader type (negative = market maker lost)")
+crowd = make_crowd()
+trades_fixed, ticks_fixed = run_simulation(make_crowd(), n_ticks=3000, seed=0, market_maker=MarketMaker(alpha=0, gamma=0), jump_tick=1500, jump_size=2.0)
+trades_adaptive, ticks_adaptive = run_simulation(make_crowd(), n_ticks=3000, seed=0, market_maker=MarketMaker(alpha=0.03, gamma=0.01), jump_tick=1500, jump_size=2.0)
+
+print("Average market maker edge and markout per trade, by trader type (negative = market maker lost)")
+print("edge = vs the true price at the trade, markout = vs the true price 5 ticks later")
 edge = pd.DataFrame({
-    "fixed": trades_fixed.groupby("trader").mm_edge.mean(),
-    "adaptive": trades_adaptive.groupby("trader").mm_edge.mean(),
+    "fixed edge": trades_fixed.groupby("trader").mm_edge.mean(),
+    "fixed markout": trades_fixed.groupby("trader").markout.mean(),
+    "adaptive edge": trades_adaptive.groupby("trader").mm_edge.mean(),
+    "adaptive markout": trades_adaptive.groupby("trader").markout.mean(),
 })
 print(edge.round(3))
 
